@@ -150,7 +150,10 @@ class AppCertManager(private val context: Context) {
     }
 
     suspend fun getSpatulaHeader(packageName: String): String? {
-        val deviceKey = deviceKey ?: if (fetchDeviceKey()) deviceKey else null
+        // Try fetch/refresh; even if fetchDeviceKey() returns false (e.g. HTTP 400),
+        // readDeviceKey() inside it may have loaded a valid key from disk.
+        if (deviceKey == null) fetchDeviceKey()
+        val deviceKey = deviceKey
         val packageCertificateHash = context.packageManager.getCertificates(packageName).firstOrNull()?.digest("SHA1")?.toBase64(Base64.NO_WRAP)
         val proto = if (deviceKey != null) {
             val macSecret = deviceKey.macSecret?.toByteArray()
@@ -175,7 +178,6 @@ class AppCertManager(private val context: Context) {
                     packageInfo = SpatulaHeaderProto.PackageInfo(packageName, packageCertificateHash),
                     deviceId = androidId
             )
-            return null // TODO
         }
         Log.d(TAG, "Spatula Header: $proto")
         return Base64.encodeToString(proto.encode(), Base64.NO_WRAP)
